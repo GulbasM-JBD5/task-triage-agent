@@ -1,0 +1,339 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaskTriage AI Agent</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --surface: #111827;
+      --surface-2: #0b1120;
+      --border: #1f2937;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px 18px;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .container { max-width: 1020px; margin: 0 auto; }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
+    .pipeline {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+    @media (max-width: 720px) {
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .stat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .stat-value {
+      font-size: 22px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .stat-label { margin-top: 4px; font-size: 12px; color: var(--muted); }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-top: 16px;
+    }
+    textarea {
+      width: 100%;
+      height: 82px;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 14px;
+      resize: vertical;
+    }
+    textarea:focus, select:focus { outline: none; border-color: var(--accent); }
+    .controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      border: 1px solid transparent;
+      border-radius: 7px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); color: #061220; }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-ghost {
+      background: var(--surface-2);
+      color: var(--muted);
+      border-color: var(--border);
+    }
+    .btn-ghost:hover { color: var(--text); border-color: #374151; }
+    .btn-resolve {
+      background: rgba(34, 197, 94, 0.14);
+      color: #4ade80;
+      border-color: rgba(34, 197, 94, 0.35);
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+    .trace-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .trace-title { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+    .log-line {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.5;
+      padding: 9px 12px;
+      margin-top: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 6px;
+      color: #e5e7eb;
+    }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .p-HIGH { color: #fca5a5; background: rgba(239, 68, 68, 0.14); }
+    .p-MEDIUM { color: #fcd34d; background: rgba(245, 158, 11, 0.14); }
+    .p-LOW { color: #93c5fd; background: rgba(96, 165, 250, 0.14); }
+    .s-OPEN { color: #7dd3fc; background: rgba(56, 189, 248, 0.14); }
+    .s-DUPLICATE_FLAGGED { color: #d8b4fe; background: rgba(168, 85, 247, 0.14); }
+    .s-RESOLVED { color: #86efac; background: rgba(34, 197, 94, 0.14); }
+    .table-wrap { overflow-x: auto; margin-top: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      text-align: left;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    td { padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+    select {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>TaskTriage AI Agent</h1>
+      <div class="pipeline">01 REASON -&gt; 02 CONNECT -&gt; 03 ACT -&gt; 04 PROVE</div>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-value" id="totalCount">0</div>
+        <div class="stat-label">Total Tasks</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value" id="highCount">0</div>
+        <div class="stat-label">HIGH Priority</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value" id="dupCount">0</div>
+        <div class="stat-label">Duplicates Flagged</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value" id="resolvedCount">0</div>
+        <div class="stat-label">Resolved</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <textarea id="msg" placeholder="Enter an operational ticket, e.g. Urgent: Checkout API returns 500 error in production"></textarea>
+      <div class="controls">
+        <div class="btn-group">
+          <button class="btn-primary" onclick="sendTask()">Run Agent</button>
+          <button class="btn-ghost" onclick="setSample('Urgent: Checkout API returns 500 error in production')">Bug Sample</button>
+          <button class="btn-ghost" onclick="setSample('Please approve monthly invoice and contract renewal')">Finance Sample</button>
+          <button class="btn-ghost" onclick="setSample('Need onboarding guide for new team member')">General Sample</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="traceCard" class="card" style="display:none;"></div>
+
+    <div class="card">
+      <div class="controls" style="margin-top:0;">
+        <h3 style="margin:0; font-size:15px;">SQLite Task Ledger</h3>
+        <div>
+          <label for="priorityFilter" class="mono" style="color:var(--muted); margin-right:6px;">PRIORITY:</label>
+          <select id="priorityFilter" onchange="renderTable()">
+            <option value="ALL">ALL</option>
+            <option value="HIGH">HIGH</option>
+            <option value="MEDIUM">MEDIUM</option>
+            <option value="LOW">LOW</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Message</th>
+              <th>Category</th>
+              <th>Priority</th>
+              <th>Urgency</th>
+              <th>SLA</th>
+              <th>Department</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="taskTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let allTasks = [];
+    let latestTrace = "";
+
+    function setSample(text) {
+      document.getElementById("msg").value = text;
+    }
+
+    function renderTrace(title, status, steps) {
+      latestTrace = steps.map(s => `${s.step}: ${s.detail}`).join("\n");
+      const card = document.getElementById("traceCard");
+      card.style.display = "block";
+      card.innerHTML = `
+        <div class="trace-header">
+          <h3 class="trace-title">
+            <span>${title}</span>
+            <span class="pill s-${status}">${status}</span>
+          </h3>
+          <button class="btn-ghost" onclick="copyTrace()">Copy Audit Log</button>
+        </div>
+        ${steps.map(s => `<div class="log-line"><strong>${s.step}:</strong> ${s.detail}</div>`).join("")}
+      `;
+    }
+
+    function copyTrace() {
+      if (latestTrace) navigator.clipboard.writeText(latestTrace);
+    }
+
+    async function sendTask() {
+      const msgEl = document.getElementById("msg");
+      const message = msgEl.value.trim();
+      if (!message) return;
+
+      const res = await fetch("/agent/triage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message })
+      });
+      const data = await res.json();
+      renderTrace(`Task #${data.task_id} Execution`, data.status, data.agent_steps);
+      await loadTasks();
+    }
+
+    async function resolveTask(id) {
+      const res = await fetch(`/tasks/${id}/resolve`, { method: "POST" });
+      const data = await res.json();
+      if (data.updated) {
+        renderTrace(`Task #${id} Resolution`, data.status, data.agent_steps);
+        await loadTasks();
+      }
+    }
+
+    function renderTable() {
+      const filter = document.getElementById("priorityFilter").value;
+      const rows = filter === "ALL" ? allTasks : allTasks.filter(t => t.priority === filter);
+
+      document.getElementById("taskTable").innerHTML = rows.map(t => `
+        <tr>
+          <td class="mono">#${t.id}</td>
+          <td>${t.message}</td>
+          <td>${t.category}</td>
+          <td><span class="pill p-${t.priority}">${t.priority}</span></td>
+          <td class="mono">${t.urgency_score}/100</td>
+          <td class="mono">${t.sla_target}</td>
+          <td>${t.department}</td>
+          <td><span class="pill s-${t.status}">${t.status}</span></td>
+          <td>
+            ${t.status !== "RESOLVED"
+              ? `<button class="btn-resolve" onclick="resolveTask(${t.id})">Resolve</button>`
+              : `<span class="mono" style="color:var(--muted);">Done</span>`}
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    async function loadTasks() {
+      const res = await fetch("/tasks");
+      allTasks = await res.json();
+
+      document.getElementById("totalCount").textContent = allTasks.length;
+      document.getElementById("highCount").textContent = allTasks.filter(t => t.priority === "HIGH").length;
+      document.getElementById("dupCount").textContent = allTasks.filter(t => t.status === "DUPLICATE_FLAGGED").length;
+      document.getElementById("resolvedCount").textContent = allTasks.filter(t => t.status === "RESOLVED").length;
+
+      renderTable();
+    }
+
+    loadTasks();
+  </script>
+</body>
+</html>
